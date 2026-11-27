@@ -103,6 +103,49 @@ class WardrobeController extends Controller
             $userId = Auth::id();
             $file = $request->file('product_image');
             $extension = strtolower($file->getClientOriginalExtension());
+
+            // Compress if over 4MB so stored image stays API-friendly
+            if ($file->getSize() > 4 * 1024 * 1024) {
+                $mime = strtolower((string) $file->getMimeType());
+                if (in_array($mime, ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'], true)) {
+                    try {
+                        @ini_set('memory_limit', '512M');
+                        $src = match ($mime) {
+                            'image/jpeg', 'image/jpg' => @imagecreatefromjpeg($file->getRealPath()),
+                            'image/png'               => @imagecreatefrompng($file->getRealPath()),
+                            'image/webp'              => @imagecreatefromwebp($file->getRealPath()),
+                            default                   => false,
+                        };
+                        if ($src) {
+                            $origW = imagesx($src);
+                            $origH = imagesy($src);
+                            $maxDim = 2048;
+                            if ($origW > $maxDim || $origH > $maxDim) {
+                                $ratio = min($maxDim / $origW, $maxDim / $origH);
+                                $dst   = imagecreatetruecolor((int) round($origW * $ratio), (int) round($origH * $ratio));
+                                imagecopyresampled($dst, $src, 0, 0, 0, 0, (int) round($origW * $ratio), (int) round($origH * $ratio), $origW, $origH);
+                                imagedestroy($src);
+                                $src = $dst;
+                            }
+                            $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . \Illuminate\Support\Str::uuid() . '.jpg';
+                            $quality = 85;
+                            do {
+                                imagejpeg($src, $tmpPath, $quality);
+                                $quality -= 10;
+                            } while (file_exists($tmpPath) && filesize($tmpPath) > 4 * 1024 * 1024 && $quality > 30);
+                            imagedestroy($src);
+                            if (file_exists($tmpPath) && filesize($tmpPath) <= 4 * 1024 * 1024) {
+                                $newName  = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                                $file     = new \Illuminate\Http\UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                                $extension = 'jpg';
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Wardrobe image compression failed', ['error' => $e->getMessage()]);
+                    }
+                }
+            }
+
             $url = processSecureFileUpload(
                 $file,
                 'media/images/u-' . $userId
@@ -240,11 +283,13 @@ if (!$exists) {
 
     Log::info('Product credit insert: ' . $product->id);
 
+    $gtmSource = \App\Services\Analytics\GoogleTagManager::sourceFromAssetType('product');
+
     DB::table('credits')->insert([
         'user_id'    => $user->id,
         'credits'    => $neededcredit,
         'types'      => 2,
-        'action'     => "Product created",
+        'action'     => $gtmSource['credits_label'],
         'created_at' => now(),
         'recordid'   => $product->id
     ]);
@@ -265,6 +310,14 @@ if (!$exists) {
         SET u.total_credit = c.net_credit
         WHERE u.id = ?
     ", [$userId, $userId]);
+
+    \App\Services\Analytics\GoogleTagManager::creditsUsedIfExhausted($user, (int) $neededcredit, [
+        'record_id'    => $product->id,
+        'source'       => $gtmSource['source'],
+        'source_label' => $gtmSource['source_label'],
+        'action'       => $gtmSource['credits_label'],
+        'item'         => $gtmSource['item'],
+    ]);
 
     $resulttests = DB::select("
         SELECT 
