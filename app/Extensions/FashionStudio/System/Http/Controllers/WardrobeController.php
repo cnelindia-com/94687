@@ -117,6 +117,20 @@ class WardrobeController extends Controller
                             default                   => false,
                         };
                         if ($src) {
+                            // Fix EXIF orientation for iPhone/Android photos
+                            if (in_array($mime, ['image/jpeg', 'image/jpg'], true) && function_exists('exif_read_data')) {
+                                $exif = @exif_read_data($file->getRealPath());
+                                $orientation = $exif['Orientation'] ?? 1;
+                                if ($orientation !== 1) {
+                                    $src = match ($orientation) {
+                                        3       => imagerotate($src, 180, 0),
+                                        6       => imagerotate($src, -90, 0),
+                                        8       => imagerotate($src, 90, 0),
+                                        default => $src,
+                                    };
+                                }
+                            }
+
                             $origW = imagesx($src);
                             $origH = imagesy($src);
                             $maxDim = 2048;
