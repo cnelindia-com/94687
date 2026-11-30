@@ -422,6 +422,16 @@
                     return bg ? (bg.background_name || bg.name) : '{{ __('Random') }}';
                 },
 
+                // Scroll the setup panel into view after a selection
+                scrollToSetup() {
+                    this.$nextTick(() => {
+                        const panel = this.$refs.setupPanel;
+                        if (panel) {
+                            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    });
+                },
+
                 // Panel management
                 showPanel(panelName) {
                     
@@ -604,6 +614,7 @@
                     }
 
                     this.updateProductPreview();
+                    this.scrollToSetup();
                 },
 
                 updateProductPreview() {
@@ -672,6 +683,8 @@
                         modelPreview.classList.add('selected');
                        modelPreviewImage.src = model.thumbnail ? model.thumbnail : model.image_url;
                     }
+
+                    this.scrollToSetup();
                 },
 
                 togglePoseSelection(pose) {
@@ -684,6 +697,8 @@
                         posePreview.classList.add('selected');
                        posePreviewImage.src = pose.thumbnail ? pose.thumbnail : pose.image_url;
                     }
+
+                    this.scrollToSetup();
                 },
 
                 toggleBackgroundSelection(bg) {
@@ -696,6 +711,8 @@
                         bgPreview.classList.add('selected');
                         bgPreviewImage.src = bg.thumbnail ? bg.thumbnail : bg.image_url;
                     }
+
+                    this.scrollToSetup();
                 },
 
                 // Modal functions

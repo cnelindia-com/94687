@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\Config\GeneralController;
 use App\Http\Controllers\Admin\Config\LoginController;
 use App\Http\Controllers\Admin\Config\MoreController;
 use App\Http\Controllers\Admin\Config\PremiumAdvantagesController;
+use App\Http\Controllers\Admin\Config\GtmTestEventsController;
 use App\Http\Controllers\Admin\Config\SeoController;
 use App\Http\Controllers\Admin\Config\SmtpController;
 use App\Http\Controllers\Admin\Config\StorageController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\Common\Settings\FalAISettingController as CommonFalAISe
 use App\Http\Controllers\Dashboard\AdminController;
 use App\Http\Controllers\Dashboard\BrandController;
 use App\Http\Controllers\Dashboard\DebugController;
+use App\Http\Controllers\Dashboard\GtmEventsController;
 use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\SearchController;
 use App\Http\Controllers\Dashboard\SettingsController;
@@ -88,6 +90,8 @@ Route::middleware(['auth', 'updateUserActivity', 'check.viewer.role'])
             ->name('user.')
             ->group(callback: function () {
                 Route::get('', [UserController::class, 'index'])->name('index');
+
+                Route::get('gtm-events', [GtmEventsController::class, 'index'])->name('gtm.events');
 
                 Route::get('check/payment', [PaymentProcessController::class, 'checkSubscriptionStatusFromAjax'])->name('check.payment');
                 Route::get('check/update-available', [UserController::class, 'updateAvailable'])->name('check.update-available');
@@ -315,11 +319,6 @@ Route::middleware(['auth', 'updateUserActivity', 'check.viewer.role'])
                     Route::get('gemini/test', [SettingsController::class, 'geminiTest'])->name('gemini.test');  
                 });
 
-               Route::middleware(['auth', 'check.viewer.role'])->prefix('dashboard/user/fashion-studio')->group(function () {
-    Route::get('/user_settings', [\App\Extensions\FashionStudio\Controllers\UserSettingsController::class, 'index'])
-        ->name('dashboard.user.fashion-studio.user_settings');
-});
-
                 // Subscription and payment
                 Route::prefix('payment')
                     ->name('payment.')
@@ -474,6 +473,7 @@ Route::middleware(['auth', 'updateUserActivity', 'check.viewer.role'])
                         ->name('sendPasswordReset');
                     Route::get('/delete/{id}', [AdminController::class, 'usersDelete'])->name('delete');
                     Route::post('save', [AdminController::class, 'usersSave'])->name('update');
+                    Route::post('credits/{user}', [AdminController::class, 'usersAdjustCredits'])->name('credits.update');
 
                     Route::get('permissions', [AdminController::class, 'userPermissions'])->name('permissions');
                     Route::post('permission-save', [AdminController::class, 'userPermissionSave'])
@@ -631,6 +631,9 @@ Route::middleware(['auth', 'updateUserActivity', 'check.viewer.role'])
                     Route::resource('', GeneralController::class)->parameter('', 'id')->only(['index']);
 
                     Route::resource('premium-advantages', PremiumAdvantagesController::class)->only(['index', 'store']);
+
+                    Route::get('gtm-test', [GtmTestEventsController::class, 'index'])->name('gtm-test.index');
+                    Route::post('gtm-test/fire', [GtmTestEventsController::class, 'fire'])->name('gtm-test.fire');
                 });
 
                 // Settings

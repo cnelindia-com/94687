@@ -1401,6 +1401,19 @@ function ThumbImage($source_file, $max_width = 800, $max_height = 800, $quality 
         $webp_supported = function_exists('imagewebp') && function_exists('imagecreatefromwebp');
         $use_webp_output = $convert_to_webp && $webp_supported && $mime !== 'image/gif';
 
+        // Raise memory limit dynamically if the image is large enough to cause OOM.
+        // GD needs ~4 bytes per pixel for the source buffer; add 1.5x safety factor.
+        if (isset($width, $height)) {
+            $needed_bytes = (int) ($width * $height * 4 * 1.5) + memory_get_usage(true);
+            preg_match('/^(\d+)\s*([KMG]?)$/i', ini_get('memory_limit'), $_mem_m);
+            $_mem_multipliers = ['K' => 1024, 'M' => 1048576, 'G' => 1073741824, '' => 1];
+            $_limit_bytes = (int) ($_mem_m[1] ?? 128) * ($_mem_multipliers[strtoupper($_mem_m[2] ?? '')] ?? 1048576);
+            if ($needed_bytes > $_limit_bytes) {
+                ini_set('memory_limit', ceil($needed_bytes / 1048576) + 64 . 'M');
+            }
+            unset($_mem_m, $_mem_multipliers, $_limit_bytes, $needed_bytes);
+        }
+
         if (in_array($mime, ['image/heic', 'image/heif', 'image/heif-sequence', 'image/heic-sequence'], true)) {
             $rawBinary = @file_get_contents($source_file);
             $src_img = $rawBinary !== false ? @imagecreatefromstring($rawBinary) : false;

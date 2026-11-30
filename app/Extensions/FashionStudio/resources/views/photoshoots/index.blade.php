@@ -26,7 +26,7 @@
     >
         <div class="flex flex-col gap-4 md:flex-row lg:gap-10">
             {{-- Left Panel: Setup Photoshoot --}}
-            <div class="basis-1/3">
+            <div class="basis-1/3" x-ref="setupPanel">
                 <p class="mb-5 border-b py-2.5 text-[12px] font-semibold transition-border">
                     {{ __('Set Up Photoshoot') }}
                 </p>
@@ -251,9 +251,19 @@
                             <h3 class="mb-2 text-xl">
                                 {{ __('Your wardrobe is empty') }}
                             </h3>
-                            <p class="mb-0 text-xs opacity-60">
+                            <p class="mb-4 text-xs opacity-60">
                                 {{ __('Upload products to get started') }}
                             </p>
+                            <x-button
+                                class="w-full max-w-xs"
+                                type="button"
+                                variant="primary"
+                                size="xl"
+                                @click="openUploadModal('product'); productTab = 'upload';"
+                            >
+                                <x-tabler-upload class="size-4" />
+                                {{ __('Upload Product') }}
+                            </x-button>
                         </div>
 
                         <div
@@ -261,6 +271,20 @@
                             x-show="!wardrobeLoading && products.length > 0"
                             x-cloak
                         >
+                            {{-- Upload tile: always first --}}
+                            <div
+                                class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded border-2 border-dashed border-primary/40 p-2.5 text-center transition-all hover:border-primary hover:bg-primary/5"
+                                @click="openUploadModal('product'); productTab = 'upload';"
+                                style="aspect-ratio: 1 / 1;"
+                            >
+                                <span class="inline-grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
+                                    <x-tabler-plus class="size-5" />
+                                </span>
+                                <p class="mb-0 text-3xs font-medium leading-tight text-primary">
+                                    {{ __('Upload Product') }}
+                                </p>
+                            </div>
+
                             <template
                                 x-for="product in products"
                                 :key="product.id"
@@ -905,10 +929,11 @@
                                     <x-button
                                         class="mb-4 text-sm"
                                         type="button"
-                                        variant="outline"
+                                        variant="primary"
                                         @click.stop="$refs.fileInput.click()"
                                         size="xl"
                                     >
+                                        <x-tabler-folder-open class="size-4" />
                                         {{ __('Browse Files') }}
                                     </x-button>
 
