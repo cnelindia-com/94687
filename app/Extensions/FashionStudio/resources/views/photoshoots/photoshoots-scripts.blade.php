@@ -739,26 +739,62 @@
 
                 // HEIC to JPG Conversion
                 async convertHeicToJpg(file) {
+                    const newFileName = file.name.replace(/\.(heic|heif)$/i, '.jpg');
+
+                    // Method 1: Native browser rendering (Chrome 112+, Safari, Edge on macOS/Win11)
+                    // If the browser can display HEIC, draw it on a canvas and export as JPEG.
+                    // Force image/heic MIME — browsers register HEIC support under image/heic,
+                    // not image/heif, so a heif blob silently fails even on macOS/iOS.
                     try {
-                        const result = await heic2any({
-                            blob: file,
-                            toType: 'image/jpeg',
-                            quality: 0.9,
-                            multiple: false
+                        const jpegFile = await new Promise((resolve, reject) => {
+                            const renderBlob = file.type === 'image/heic'
+                                ? file
+                                : new Blob([file], { type: 'image/heic' });
+                            const url = URL.createObjectURL(renderBlob);
+                            const img = new Image();
+                            img.onload = () => {
+                                try {
+                                    const canvas = document.createElement('canvas');
+                                    canvas.width  = img.naturalWidth;
+                                    canvas.height = img.naturalHeight;
+                                    canvas.getContext('2d').drawImage(img, 0, 0);
+                                    URL.revokeObjectURL(url);
+                                    canvas.toBlob((blob) => {
+                                        if (blob && blob.size > 1000) {
+                                            resolve(new File([blob], newFileName, { type: 'image/jpeg', lastModified: Date.now() }));
+                                        } else {
+                                            reject(new Error('canvas blob empty'));
+                                        }
+                                    }, 'image/jpeg', 0.9);
+                                } catch (e) { URL.revokeObjectURL(url); reject(e); }
+                            };
+                            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('native render failed')); };
+                            img.src = url;
                         });
-                        
-                        const jpegBlob = Array.isArray(result) ? result[0] : result;
-                        const newFileName = file.name.replace(/\.(heic|heif)$/i, '.jpg');
-                        const jpegFile = new File([jpegBlob], newFileName, {
-                            type: 'image/jpeg',
-                            lastModified: Date.now()
-                        });
-                        
                         return jpegFile;
-                    } catch (error) {
-                        console.error('HEIC conversion error:', error);
-                        toastr.error('Failed to convert HEIC image. Please use JPG or PNG.');
-                        throw error;
+                    } catch (_nativeErr) {
+                        // fall through to heic2any
+                    }
+
+                    // Method 2: heic2any WebAssembly library
+                    // Force image/heic MIME type — heic2any v0.0.4 struggles with image/heif blobs
+                    const heicBlob = file.type === 'image/heic'
+                        ? file
+                        : new File([file], file.name, { type: 'image/heic', lastModified: file.lastModified });
+                    try {
+                        const result = await heic2any({ blob: heicBlob, toType: 'image/jpeg', quality: 0.9, multiple: false });
+                        const jpegBlob = Array.isArray(result) ? result[0] : result;
+                        return new File([jpegBlob], newFileName, { type: 'image/jpeg', lastModified: Date.now() });
+                    } catch (_e1) {
+                        // Last attempt: try multiple:true for HEIF sequences
+                        try {
+                            const result = await heic2any({ blob: heicBlob, toType: 'image/jpeg', quality: 0.9, multiple: true });
+                            const jpegBlob = Array.isArray(result) ? result[0] : result;
+                            return new File([jpegBlob], newFileName, { type: 'image/jpeg', lastModified: Date.now() });
+                        } catch (error) {
+                            console.error('HEIC conversion error:', error);
+                            throw error;
+                        }
                     }
                 },
 
@@ -789,20 +825,27 @@
                         return;
                     }
 
-                    // If it's a HEIC file, convert it to JPG first
+                    // If it's a HEIC file, try browser conversion first; fall back to raw upload
                     if (isHeif) {
+                        let fileToUse = file;
+                        let converted = false;
                         try {
                             const convertedFile = await this.convertHeicToJpg(file);
-                            this.uploadForm.file = convertedFile;
-                            this.uploadFileName = convertedFile.name;
-
-                            const reader = new FileReader();
-                            reader.onload = (e) => {
-                                this.uploadPreview = e.target.result;
-                            };
-                            reader.readAsDataURL(convertedFile);
+                            fileToUse = convertedFile;
+                            converted = true;
                         } catch (error) {
-                            // Error already handled in convertHeicToJpg
+                            // Browser conversion failed — upload original HEIC, server will handle it
+                            toastr.info('Using original HEIC file — server will process it.');
+                        }
+                        this.uploadForm.file = fileToUse;
+                        this.uploadFileName = fileToUse.name;
+                        if (converted) {
+                            const reader = new FileReader();
+                            reader.onload = (e) => { this.uploadPreview = e.target.result; };
+                            reader.readAsDataURL(fileToUse);
+                        } else {
+                            // Browser can't render HEIC — use an SVG placeholder so the form stays visible
+                            this.uploadPreview = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='8' fill='%23f3f4f6'/%3E%3Ctext x='100' y='85' font-family='sans-serif' font-size='15' font-weight='bold' text-anchor='middle' fill='%236b7280'%3EHEIC Image%3C/text%3E%3Ctext x='100' y='110' font-family='sans-serif' font-size='11' text-anchor='middle' fill='%239ca3af'%3EPreview not available%3C/text%3E%3Ctext x='100' y='130' font-family='sans-serif' font-size='11' text-anchor='middle' fill='%239ca3af'%3EServer will convert it%3C/text%3E%3C/svg%3E";
                         }
                         return;
                     }

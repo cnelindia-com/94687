@@ -305,6 +305,7 @@
                                         class="aspect-square w-full rounded object-cover object-center"
                                         :src="product.thumbnail"
                                         :alt="product.name"
+                                        x-on:error="$el.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27200%27 height=%27200%27%3E%3Crect width=%27200%27 height=%27200%27 fill=%27%23f3f4f6%27/%3E%3Ctext x=%27100%27 y=%2790%27 font-family=%27sans-serif%27 font-size=%2713%27 text-anchor=%27middle%27 fill=%27%236b7280%27%3EHEIC%3C/text%3E%3Ctext x=%27100%27 y=%27115%27 font-family=%27sans-serif%27 font-size=%2710%27 text-anchor=%27middle%27 fill=%27%239ca3af%27%3EProcessed by server%3C/text%3E%3C/svg%3E'"
                                     >
                                     <p
                                         class="absolute bottom-1 end-1 start-1 m-0 translate-y-1 truncate rounded border bg-background px-1.5 py-0.5 text-3xs font-medium opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100"
