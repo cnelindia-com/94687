@@ -89,6 +89,48 @@ class GtmTestEventsController extends Controller
                 'description' => 'Fires when a video is generated via Create Video.',
                 'category'    => 'Generation',
             ],
+            [
+                'key'         => 'firstimagegeneratebyphotoshoot',
+                'label'       => 'First Image: Photoshoot',
+                'description' => 'Fires only on a user\'s very first Photoshoot generation.',
+                'category'    => 'First Generation',
+            ],
+            [
+                'key'         => 'firstimagegeneratebyvirtualtryon',
+                'label'       => 'First Image: Virtual Try-On',
+                'description' => 'Fires only on a user\'s very first Virtual Try-On generation.',
+                'category'    => 'First Generation',
+            ],
+            [
+                'key'         => 'firstimagegeneratebyfashionplayground',
+                'label'       => 'First Image: Fashion PlayGround',
+                'description' => 'Fires only on a user\'s very first Fashion PlayGround generation.',
+                'category'    => 'First Generation',
+            ],
+            [
+                'key'         => 'firstimagegeneratebychangemodel',
+                'label'       => 'First Image: Change Model',
+                'description' => 'Fires only on a user\'s very first Change Model generation.',
+                'category'    => 'First Generation',
+            ],
+            [
+                'key'         => 'firstvideogeneratebycreatevideo',
+                'label'       => 'First Video: Create Video',
+                'description' => 'Fires only on a user\'s very first Create Video generation.',
+                'category'    => 'First Generation',
+            ],
+            [
+                'key'         => 'firstimagegeneratebymodel',
+                'label'       => 'First Image: Model',
+                'description' => 'Fires only on a user\'s very first Model generation.',
+                'category'    => 'First Generation',
+            ],
+            [
+                'key'         => 'firstimagegeneratebyproduct',
+                'label'       => 'First Image: Product',
+                'description' => 'Fires only on a user\'s very first Product generation.',
+                'category'    => 'First Generation',
+            ],
         ];
     }
 
@@ -136,12 +178,12 @@ class GtmTestEventsController extends Controller
             'action'      => 'Manual test trigger',
         ];
 
-        // Queue for the user's next page load (picked up by the frontend GTM poller).
-        GoogleTagManager::queue($eventKey, $payload, $user->id);
+        // Do NOT queue — the frontend pushes to dataLayer immediately.
+        // Queueing + dataLayer.push caused every click to fire the event twice.
 
         return response()->json([
             'success' => true,
-            'message' => "Event <strong>{$eventKey}</strong> queued successfully.",
+            'message' => "Event <strong>{$eventKey}</strong> fired successfully.",
             'payload' => $payload,
         ]);
     }

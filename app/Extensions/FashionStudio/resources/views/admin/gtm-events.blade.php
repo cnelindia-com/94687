@@ -33,10 +33,10 @@
                     <div class="col-md-6 mb-3">
                         <x-card class="h-full" size="lg">
                             <div class="flex items-start justify-between gap-3">
-                                <div>
+                                <div class="min-w-0">
                                     <p class="mb-1 font-semibold">{{ $event['label'] }}</p>
                                     <p class="mb-0 text-sm text-muted">{{ $event['description'] }}</p>
-                                    <code class="mt-1 block text-xs text-primary">{{ $event['key'] }}</code>
+                                    <code class="mt-1 block break-all text-xs text-primary">{{ $event['key'] }}</code>
                                 </div>
                                 <button
                                     type="button"
