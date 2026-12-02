@@ -104,6 +104,82 @@ class WardrobeController extends Controller
             $file = $request->file('product_image');
             $extension = strtolower($file->getClientOriginalExtension());
 
+            // Convert HEIC/HEIF to JPEG for browser-compatible thumbnails
+            $heicMime = strtolower((string) $file->getMimeType());
+            $heicExt  = strtolower($file->getClientOriginalExtension());
+            if (in_array($heicMime, ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'], true)
+                || in_array($heicExt, ['heic', 'heif'], true)) {
+                if (class_exists('Imagick')) {
+                    try {
+                        $imagick = new \Imagick($file->getRealPath());
+                        if (defined('Imagick::ORIENTATION_TOPLEFT')) {
+                            $imagick->setImageOrientation(\Imagick::ORIENTATION_TOPLEFT);
+                        }
+                        $imagick->setImageFormat('jpeg');
+                        $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . \Illuminate\Support\Str::uuid() . '.jpg';
+                        $imagick->writeImage($tmpPath);
+                        $imagick->clear();
+                        $imagick->destroy();
+                        if (file_exists($tmpPath)) {
+                            $newName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                            $file      = new \Illuminate\Http\UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                            $extension = 'jpg';
+                        }
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('Wardrobe HEIC to JPEG conversion failed', ['error' => $e->getMessage()]);
+                    }
+                }
+            }
+
+            // Fix EXIF orientation for ALL JPEG uploads (iPhone/Android), regardless of size.
+            // Prefer Imagick (memory-efficient, handles all 8 EXIF cases via autoOrient).
+            // Falls back to GD for servers without Imagick.
+            $mimeCheck = strtolower((string) $file->getMimeType());
+            if (in_array($mimeCheck, ['image/jpeg', 'image/jpg'], true)) {
+                try {
+                    if (class_exists('Imagick')) {
+                        $imagick = new \Imagick($file->getRealPath());
+                        $imagick->autoOrient();
+                        $imagick->setImageOrientation(\Imagick::ORIENTATION_TOPLEFT);
+                        $imagick->setImageFormat('jpeg');
+                        $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . \Illuminate\Support\Str::uuid() . '.jpg';
+                        $imagick->writeImage($tmpPath);
+                        $imagick->clear();
+                        $imagick->destroy();
+                        if (file_exists($tmpPath)) {
+                            $newName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                            $file = new \Illuminate\Http\UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                            $extension = 'jpg';
+                        }
+                    } elseif (function_exists('exif_read_data')) {
+                        $exif = @exif_read_data($file->getRealPath());
+                        $orientation = $exif['Orientation'] ?? 1;
+                        if ($orientation !== 1) {
+                            @ini_set('memory_limit', '512M');
+                            $src = @imagecreatefromjpeg($file->getRealPath());
+                            if ($src) {
+                                $src = match ($orientation) {
+                                    3 => imagerotate($src, 180, 0),
+                                    6 => imagerotate($src, -90, 0),
+                                    8 => imagerotate($src, 90, 0),
+                                    default => $src,
+                                };
+                                $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . \Illuminate\Support\Str::uuid() . '.jpg';
+                                imagejpeg($src, $tmpPath, 95);
+                                imagedestroy($src);
+                                if (file_exists($tmpPath)) {
+                                    $newName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                                    $file = new \Illuminate\Http\UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                                    $extension = 'jpg';
+                                }
+                            }
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Wardrobe orientation fix failed', ['error' => $e->getMessage()]);
+                }
+            }
+
             // Compress if over 4MB so stored image stays API-friendly
             if ($file->getSize() > 4 * 1024 * 1024) {
                 $mime = strtolower((string) $file->getMimeType());
@@ -117,20 +193,6 @@ class WardrobeController extends Controller
                             default                   => false,
                         };
                         if ($src) {
-                            // Fix EXIF orientation for iPhone/Android photos
-                            if (in_array($mime, ['image/jpeg', 'image/jpg'], true) && function_exists('exif_read_data')) {
-                                $exif = @exif_read_data($file->getRealPath());
-                                $orientation = $exif['Orientation'] ?? 1;
-                                if ($orientation !== 1) {
-                                    $src = match ($orientation) {
-                                        3       => imagerotate($src, 180, 0),
-                                        6       => imagerotate($src, -90, 0),
-                                        8       => imagerotate($src, 90, 0),
-                                        default => $src,
-                                    };
-                                }
-                            }
-
                             $origW = imagesx($src);
                             $origH = imagesy($src);
                             $maxDim = 2048;

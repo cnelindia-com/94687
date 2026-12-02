@@ -319,12 +319,58 @@ abstract class BaseFashionStudioController extends Controller
     protected function compressImageIfNeeded(UploadedFile $file): UploadedFile
     {
         $maxBytes = 4 * 1024 * 1024; // 4MB target
+        $mime = strtolower((string) $file->getMimeType());
+
+        // Fix EXIF orientation for ALL JPEG uploads (iPhone/Android), regardless of size.
+        // Prefer Imagick (memory-efficient, handles all 8 EXIF cases via autoOrient).
+        // Falls back to GD for servers without Imagick.
+        if (in_array($mime, ['image/jpeg', 'image/jpg'], true)) {
+            try {
+                if (class_exists('Imagick')) {
+                    $imagick = new \Imagick($file->getRealPath());
+                    $imagick->autoOrient();
+                    $imagick->setImageOrientation(\Imagick::ORIENTATION_TOPLEFT);
+                    $imagick->setImageFormat('jpeg');
+                    $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . Str::uuid() . '.jpg';
+                    $imagick->writeImage($tmpPath);
+                    $imagick->clear();
+                    $imagick->destroy();
+                    if (file_exists($tmpPath)) {
+                        $newName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                        $file = new UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                    }
+                } elseif (function_exists('exif_read_data')) {
+                    $exif = @exif_read_data($file->getRealPath());
+                    $orientation = $exif['Orientation'] ?? 1;
+                    if ($orientation !== 1) {
+                        @ini_set('memory_limit', '512M');
+                        $src = @imagecreatefromjpeg($file->getRealPath());
+                        if ($src) {
+                            $src = match ($orientation) {
+                                3 => imagerotate($src, 180, 0),
+                                6 => imagerotate($src, -90, 0),
+                                8 => imagerotate($src, 90, 0),
+                                default => $src,
+                            };
+                            $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . Str::uuid() . '.jpg';
+                            imagejpeg($src, $tmpPath, 95);
+                            imagedestroy($src);
+                            if (file_exists($tmpPath)) {
+                                $newName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                                $file = new UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Image orientation fix failed', ['error' => $e->getMessage()]);
+            }
+        }
 
         if ($file->getSize() <= $maxBytes) {
             return $file;
         }
 
-        $mime = strtolower((string) $file->getMimeType());
         if (! in_array($mime, ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'], true)) {
             return $file;
         }
@@ -341,20 +387,6 @@ abstract class BaseFashionStudioController extends Controller
 
             if (! $src) {
                 return $file;
-            }
-
-            // Fix EXIF orientation for iPhone/Android photos
-            if (in_array($mime, ['image/jpeg', 'image/jpg'], true) && function_exists('exif_read_data')) {
-                $exif = @exif_read_data($file->getRealPath());
-                $orientation = $exif['Orientation'] ?? 1;
-                if ($orientation !== 1) {
-                    $src = match ($orientation) {
-                        3       => imagerotate($src, 180, 0),
-                        6       => imagerotate($src, -90, 0),
-                        8       => imagerotate($src, 90, 0),
-                        default => $src,
-                    };
-                }
             }
 
             $origW = imagesx($src);
