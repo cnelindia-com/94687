@@ -168,25 +168,36 @@ class GoogleTagManager
 
     public static function signupCompleted(User $user): void
     {
-        // Guard: only ever fire once per user. Uses the app_settings table as
-        // a persistent flag so the event is not re-queued on retries or via
-        // multiple registration paths (form, Google OAuth, etc.).
+        // Guard: only ever fire once per user, ever — across all registration
+        // paths (form, Google OAuth) and even if called multiple times.
+        // Cache lock prevents the race condition between exists() and insert().
+        // DB flag persists across requests/sessions so it survives cache clears.
         $guardKey = 'gtm_signup_completed_fired_' . $user->id;
 
-        $alreadyFired = \Illuminate\Support\Facades\DB::table('app_settings')
-            ->where('key', $guardKey)
-            ->exists();
+        $lock = Cache::lock('gtm_signup_lock_' . $user->id, 5);
 
-        if ($alreadyFired) {
+        if (! $lock->get()) {
             return;
         }
 
-        \Illuminate\Support\Facades\DB::table('app_settings')->insert([
-            'key'   => $guardKey,
-            'value' => '1',
-        ]);
+        try {
+            $alreadyFired = \Illuminate\Support\Facades\DB::table('app_settings')
+                ->where('key', $guardKey)
+                ->exists();
 
-        self::queue('signup_completed', self::userPayload($user), $user->id);
+            if ($alreadyFired) {
+                return;
+            }
+
+            \Illuminate\Support\Facades\DB::table('app_settings')->insert([
+                'key'   => $guardKey,
+                'value' => '1',
+            ]);
+
+            self::queue('signup_completed', self::userPayload($user), $user->id);
+        } finally {
+            $lock->release();
+        }
     }
 
     public static function trialStarted(User $user, Plan $plan, ?Subscription $subscription = null): void
