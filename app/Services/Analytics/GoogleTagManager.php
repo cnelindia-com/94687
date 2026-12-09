@@ -168,6 +168,24 @@ class GoogleTagManager
 
     public static function signupCompleted(User $user): void
     {
+        // Guard: only ever fire once per user. Uses the app_settings table as
+        // a persistent flag so the event is not re-queued on retries or via
+        // multiple registration paths (form, Google OAuth, etc.).
+        $guardKey = 'gtm_signup_completed_fired_' . $user->id;
+
+        $alreadyFired = \Illuminate\Support\Facades\DB::table('app_settings')
+            ->where('key', $guardKey)
+            ->exists();
+
+        if ($alreadyFired) {
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::table('app_settings')->insert([
+            'key'   => $guardKey,
+            'value' => '1',
+        ]);
+
         self::queue('signup_completed', self::userPayload($user), $user->id);
     }
 
