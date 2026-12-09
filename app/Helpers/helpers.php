@@ -2254,7 +2254,7 @@ if (! function_exists('convertHeicUploadToJpeg')) {
 
     function convertHeicUploadToJpeg($file, string $basePath): ?string
     {
-            if (! class_exists('Imagick') || ! extension_loaded('imagick')) {
+        if (! class_exists('Imagick')) {
             \Log::warning('Imagick not available for HEIC conversion, storing original file instead.');
 
             $relativePath = trim($basePath, '/') . '/' . time() . '.' . strtolower($file->getClientOriginalExtension());
@@ -2284,8 +2284,10 @@ if (! function_exists('convertHeicUploadToJpeg')) {
                 mkdir(dirname($absolutePath), 0777, true);
             }
 
-            $imagick = new \Imagick();
-            $imagick->readImage($file->getRealPath());
+            $imagick = new \Imagick($file->getRealPath());
+            if (defined('Imagick::ORIENTATION_TOPLEFT')) {
+                $imagick->setImageOrientation(\Imagick::ORIENTATION_TOPLEFT);
+            }
             $imagick->setImageFormat('jpeg');
             $imagick->writeImage($absolutePath);
             $imagick->clear();

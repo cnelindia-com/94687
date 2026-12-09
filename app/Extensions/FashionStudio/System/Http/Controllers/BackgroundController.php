@@ -11,9 +11,11 @@ use App\Http\Controllers\Controller;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class BackgroundController extends Controller
 {
@@ -49,6 +51,15 @@ class BackgroundController extends Controller
             SET u.total_credit = c.net_credit
             WHERE u.id = ?
         ", [$userId, $userId]);
+
+        $source = \App\Services\Analytics\GoogleTagManager::sourceFromAssetType('background');
+        \App\Services\Analytics\GoogleTagManager::creditsUsedById($userId, $credits, [
+            'record_id'    => $recordId,
+            'source'       => $source['source'],
+            'source_label' => $source['source_label'],
+            'action'       => $source['credits_label'],
+            'item'         => $source['item'],
+        ]);
     }
 
     /**
@@ -87,13 +98,39 @@ class BackgroundController extends Controller
     public function uploadBackground(Request $request): JsonResponse
     {
         $request->validate([
-            'background_image' => 'required|image|mimes:jpeg,png,jpg|max:25600',
+            'background_image' => 'required|file|mimes:jpeg,png,jpg,heic,heif|max:25600',
             'background_name'  => 'nullable|string|max:255',
         ]);
 
         try {
             $userId = Auth::id();
             $file = $request->file('background_image');
+
+            // Convert HEIC/HEIF to JPEG for browser-compatible thumbnails
+            $heicMime = strtolower((string) $file->getMimeType());
+            $heicExt  = strtolower($file->getClientOriginalExtension());
+            if (in_array($heicMime, ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'], true)
+                || in_array($heicExt, ['heic', 'heif'], true)) {
+                if (class_exists('Imagick')) {
+                    try {
+                        $imagick = new \Imagick($file->getRealPath());
+                        if (defined('Imagick::ORIENTATION_TOPLEFT')) {
+                            $imagick->setImageOrientation(\Imagick::ORIENTATION_TOPLEFT);
+                        }
+                        $imagick->setImageFormat('jpeg');
+                        $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . Str::uuid() . '.jpg';
+                        $imagick->writeImage($tmpPath);
+                        $imagick->clear();
+                        $imagick->destroy();
+                        if (file_exists($tmpPath)) {
+                            $newName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                            $file = new UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                        }
+                    } catch (\Throwable $e) {
+                        Log::warning('Background HEIC to JPEG conversion failed', ['error' => $e->getMessage()]);
+                    }
+                }
+            }
 
             // Store the file
             $url = processSecureFileUpload($file, 'media/images/u-' . $userId);
@@ -179,7 +216,7 @@ class BackgroundController extends Controller
                 'generation_uuid'     => $requestId,
             ]);
 
-            $this->deductCreditsForRecord($userId, $background->id, 1, 'Background created');
+            $this->deductCreditsForRecord($userId, $background->id, 1, 'Credits used for Background creation');
 
             // Dispatch job to check generation status
             CheckFalAIGenerationJob::dispatch($background->id, 'image', 'background')->delay(now()->addSeconds(5));

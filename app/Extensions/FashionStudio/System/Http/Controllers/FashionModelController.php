@@ -11,10 +11,12 @@ use App\Http\Controllers\Controller;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class FashionModelController extends Controller
 {
@@ -55,6 +57,15 @@ class FashionModelController extends Controller
             SET u.total_credit = c.net_credit
             WHERE u.id = ?
         ", [$userId, $userId]);
+
+        $source = \App\Services\Analytics\GoogleTagManager::sourceFromAssetType('fashion_model');
+        \App\Services\Analytics\GoogleTagManager::creditsUsedById($userId, $credits, [
+            'record_id'    => $recordId,
+            'source'       => $source['source'],
+            'source_label' => $source['source_label'],
+            'action'       => $source['credits_label'],
+            'item'         => $source['item'],
+        ]);
     }
 
     /**
@@ -148,6 +159,32 @@ class FashionModelController extends Controller
         try {
             $userId = Auth::id();
             $file   = $request->file('model_image');
+
+            // Convert HEIC/HEIF to JPEG for browser-compatible thumbnails
+            $heicMime = strtolower((string) $file->getMimeType());
+            $heicExt  = strtolower($file->getClientOriginalExtension());
+            if (in_array($heicMime, ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'], true)
+                || in_array($heicExt, ['heic', 'heif'], true)) {
+                if (class_exists('Imagick')) {
+                    try {
+                        $imagick = new \Imagick($file->getRealPath());
+                        if (defined('Imagick::ORIENTATION_TOPLEFT')) {
+                            $imagick->setImageOrientation(\Imagick::ORIENTATION_TOPLEFT);
+                        }
+                        $imagick->setImageFormat('jpeg');
+                        $tmpPath = sys_get_temp_dir() . DIRECTORY_SEPARATOR . Str::uuid() . '.jpg';
+                        $imagick->writeImage($tmpPath);
+                        $imagick->clear();
+                        $imagick->destroy();
+                        if (file_exists($tmpPath)) {
+                            $newName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME) . '.jpg';
+                            $file = new UploadedFile($tmpPath, $newName, 'image/jpeg', null, true);
+                        }
+                    } catch (\Throwable $e) {
+                        Log::warning('Model HEIC to JPEG conversion failed', ['error' => $e->getMessage()]);
+                    }
+                }
+            }
 
             $url          = processSecureFileUpload($file, 'media/images/u-' . $userId);
             $fashionModel = FashionModel::create([
@@ -277,7 +314,7 @@ class FashionModelController extends Controller
             ]);
 
             // ✅ Credits abhi cut karo (model create button click par)
-            $this->deductCreditsForRecord($user->id, $fashionModel->id, $neededCredit, $resolution . ' model created');
+            $this->deductCreditsForRecord($user->id, $fashionModel->id, $neededCredit, 'Credits used for Model creation');
 
             // ✅ Job dispatch karo — agar fail ho jaye to refund ho jayega
             CheckFalAIGenerationJob::dispatch($fashionModel->id, 'image', 'fashion_model')

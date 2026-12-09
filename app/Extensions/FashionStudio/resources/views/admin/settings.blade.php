@@ -48,6 +48,22 @@
             {{ __('Save') }}
         </button>
     </form>
+
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <x-card class="mb-3" size="lg">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                    <div>
+                        <h5 class="mb-1">{{ __('GTM / Facebook Ads Event Tester') }}</h5>
+                        <p class="mb-0 text-muted">{{ __('Manually trigger tracking events (purchase, signup, etc.) to test Facebook Ads integration.') }}</p>
+                    </div>
+                    <a href="{{ route('dashboard.admin.config.gtm-test.index') }}" class="btn btn-secondary">
+                        {{ __('Open Event Tester') }}
+                    </a>
+                </div>
+            </x-card>
+        </div>
+    </div>
 @endsection
 
 @push('script')

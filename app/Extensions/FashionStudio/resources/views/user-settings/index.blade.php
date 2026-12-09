@@ -1,6 +1,16 @@
 @extends('panel.layout.settings', ['layout' => 'wide'])
 @section('title', __('Settings'))
 @section('titlebar_subtitle', __('Manage your photoshoot and account settings in one place'))
+@section('titlebar_actions')
+    @if (!empty($isSuspendedTeamMember))
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <x-button type="submit" variant="danger">
+                {{ __('Logout') }}
+            </x-button>
+        </form>
+    @endif
+@endsection
 
 @section('settings')
     <!-- ========== SECTION 1: PHOTOSHOOT SETTINGS ========== -->
@@ -15,10 +25,10 @@
                     <x-button variant="secondary" class="flex-1" type="button" onclick="window.open('{{ route('dashboard.user.fashion-studio.default-models.index') }}', '_blank')">
                         {{ __('Default Models') }}
                     </x-button>
-                    <x-button variant="secondary" class="flex-1" type="button" onclick="window.open('{{ route('fashion-studio.default-poses') }}', '_blank')">
+                    <x-button variant="secondary" class="flex-1" type="button" onclick="window.open('{{ route('dashboard.user.fashion-studio.default-poses.index') }}', '_blank')">
                         {{ __('Default Poses') }}
                     </x-button>
-                    <x-button variant="secondary" class="flex-1" type="button" onclick="window.open('{{ route('fashion-studio.default-backgrounds') }}', '_blank')">
+                    <x-button variant="secondary" class="flex-1" type="button" onclick="window.open('{{ route('dashboard.user.fashion-studio.default-backgrounds.index') }}', '_blank')">
                         {{ __('Default Backgrounds') }}
                     </x-button>
                 </div>
