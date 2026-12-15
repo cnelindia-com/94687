@@ -38,7 +38,12 @@ class GoogleTagManager
         }
     }
 
-    public static function queue(string $event, array $data = [], ?int $userId = null): void
+    /**
+     * @param bool $sessionOnly Deliver only in the session of the browser that triggered the event
+     *                          (not via the per-user cache/database stores, which would replay the
+     *                          event on the user's next login).
+     */
+    public static function queue(string $event, array $data = [], ?int $userId = null, bool $sessionOnly = false): void
     {
         if (! self::enabled()) {
             return;
@@ -52,8 +57,11 @@ class GoogleTagManager
         $userId = $userId ?? auth()->id();
 
         try {
+            // Per-user stores are skipped for session-only events (when a session is available).
+            $useUserStores = $userId && ! ($sessionOnly && session()->isStarted());
+
             // Cache: works across requests when driver is file/redis/database.
-            if ($userId) {
+            if ($useUserStores) {
                 $key = self::CACHE_PREFIX . $userId;
                 $queued = Cache::get($key, []);
                 $queued[] = $payload;
@@ -84,8 +92,10 @@ class GoogleTagManager
             $userId = $userId ?? auth()->id();
 
             if ($userId) {
-                $events = array_merge($events, Cache::pull(self::CACHE_PREFIX . $userId, []));
-                $events = array_merge($events, self::pullFromDatabase((int) $userId));
+                // signup_completed must only fire in the browser session that registered, never
+                // on a later login, so any copy found in the per-user stores is discarded.
+                $events = array_merge($events, self::withoutSignupCompleted(Cache::pull(self::CACHE_PREFIX . $userId, [])));
+                $events = array_merge($events, self::withoutSignupCompleted(self::pullFromDatabase((int) $userId)));
             }
 
             if (session()->isStarted()) {
@@ -97,6 +107,14 @@ class GoogleTagManager
         }
 
         return self::uniqueEvents($events);
+    }
+
+    protected static function withoutSignupCompleted(array $events): array
+    {
+        return array_values(array_filter(
+            $events,
+            static fn ($event) => ! is_array($event) || ($event['event'] ?? null) !== 'signup_completed'
+        ));
     }
 
     protected static function databaseKey(int $userId): string
@@ -194,7 +212,8 @@ class GoogleTagManager
                 'value' => '1',
             ]);
 
-            self::queue('signup_completed', self::userPayload($user), $user->id);
+            // Session-only: fires once in the registering browser, never again on login.
+            self::queue('signup_completed', self::userPayload($user), $user->id, true);
         } finally {
             $lock->release();
         }
