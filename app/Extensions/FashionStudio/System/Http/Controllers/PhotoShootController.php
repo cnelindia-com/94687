@@ -38,7 +38,9 @@ class PhotoShootController extends BaseFashionStudioController
             ->orderBy('rank', 'asc')
             ->get();
         
-        return view('fashion-studio::photoshoots.index', compact('models', 'backgroundset', 'poseset'));
+        $generateCredits = $this->getCreditsForGeneration();
+
+        return view('fashion-studio::photoshoots.index', compact('models', 'backgroundset', 'poseset', 'generateCredits'));
     }
 
    

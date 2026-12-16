@@ -31,6 +31,9 @@
                     <x-button variant="secondary" class="flex-1" type="button" onclick="window.open('{{ route('dashboard.user.fashion-studio.default-backgrounds.index') }}', '_blank')">
                         {{ __('Default Backgrounds') }}
                     </x-button>
+                    <x-button variant="secondary" class="flex-1" type="button" onclick="window.open('{{ route('dashboard.user.fashion-studio.default-clothes.index') }}', '_blank')">
+                        {{ __('Demo Clothes') }}
+                    </x-button>
                 </div>
             @endif
 

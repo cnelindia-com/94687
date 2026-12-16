@@ -2,24 +2,34 @@
 @section('title', __('Photoshoot'))
 @section('titlebar_pretitle', '')
 @section('titlebar_actions')
-    <x-button
-        href="{{ route('dashboard.user.fashion-studio.photo_shoots.my') }}"
-        variant="ghost-shadow"
-    >
-        {{ __('My Photoshoots') }}
-    </x-button>
+    <div class="hidden md:flex gap-2">
+        <x-button
+            href="{{ route('dashboard.user.fashion-studio.photo_shoots.my') }}"
+            variant="ghost-shadow"
+        >
+            {{ __('My Photoshoots') }}
+        </x-button>
 
-    <x-button
-        href="{{ route('dashboard.user.fashion-studio.photo_shoots.index') }}"
-        variant="primary"
-    >
-        <x-tabler-plus class="size-4" />
-        {{ __('New Photoshoot') }}
-    </x-button>
+        <x-button
+            href="{{ route('dashboard.user.fashion-studio.photo_shoots.index') }}"
+            variant="primary"
+        >
+            <x-tabler-plus class="size-4" />
+            {{ __('New Photoshoot') }}
+        </x-button>
+    </div>
 @endsection
 @section('titlebar_subtitle', __('Upload product images and produce stunningly realistic photoshoots in seconds.'))
 
 @section('content')
+    <style>
+        /* Mobile: buttons are hidden, so also drop the now-empty actions column (no blank gap) */
+        @media (max-width: 767px) {
+            .lqd-titlebar-col-actions {
+                display: none;
+            }
+        }
+    </style>
     <div
         class="py-10"
         x-data="photoshootApp"
@@ -188,6 +198,11 @@
                             size="xl"
                         >
                             {{ __('Generate') }}
+                            <span class="mx-2 h-6 w-px bg-current opacity-30"></span>
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3.5 py-1.5 text-sm font-medium">
+                                <x-tabler-bolt class="size-4 fill-current" />
+                                {{ $generateCredits }} {{ $generateCredits === 1 ? __('Credit') : __('Credits') }}
+                            </span>
                         </x-button>
                     </form>
                 </x-card>
@@ -300,6 +315,12 @@
                                     >
                                         <x-tabler-check class="size-5" />
                                     </div>
+
+                                    <template x-if="['demo', 'static'].includes(product.exist_type)">
+                                        <div class="absolute start-0 top-0 z-10 rounded-br rounded-tl bg-primary px-1.5 py-0.5 text-3xs font-semibold leading-tight text-white">
+                                            {{ __('Demo Product') }}
+                                        </div>
+                                    </template>
 
                                     <img
                                         class="aspect-square w-full rounded object-cover object-center"

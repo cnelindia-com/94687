@@ -10,6 +10,7 @@ use App\Extensions\FashionStudio\System\Http\Controllers\BackgroundController;
 use App\Extensions\FashionStudio\System\Http\Controllers\ChangeModelController;
 use App\Extensions\FashionStudio\System\Http\Controllers\CreateVideoController;
 use App\Extensions\FashionStudio\System\Http\Controllers\DefaultBackgroundController;
+use App\Extensions\FashionStudio\System\Http\Controllers\DefaultClothController;
 use App\Extensions\FashionStudio\System\Http\Controllers\DefaultModelController;
 use App\Extensions\FashionStudio\System\Http\Controllers\DefaultPoseController;
 use App\Extensions\FashionStudio\System\Http\Controllers\EditImageController;
@@ -21,7 +22,9 @@ use App\Extensions\FashionStudio\System\Http\Controllers\PoseController;
 use App\Extensions\FashionStudio\System\Http\Controllers\UserSettingController;
 use App\Extensions\FashionStudio\System\Http\Controllers\VirtualTryOnController;
 use App\Extensions\FashionStudio\System\Http\Controllers\WardrobeController;
+use App\Extensions\FashionStudio\System\Models\DemoCloth;
 use App\Http\Middleware\CheckTemplateTypeAndPlan;
+use App\Models\User;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +53,9 @@ class FashionStudioServiceProvider extends ServiceProvider implements ExtensionR
             ->publishAssets()
             ->registerComponents();
 
+        User::created(static function (User $user): void {
+            DemoCloth::seedForUser((int) $user->id);
+        });
     }
 
     public function registerComponents(): static
@@ -257,6 +263,17 @@ class FashionStudioServiceProvider extends ServiceProvider implements ExtensionR
                     $router->post('/update-rank', 'updateRank')->name('update-rank');
                     $router->post('/save-custom-background', 'saveCustomBackground')->name('save-custom-background');
                     $router->delete('/delete-background/{id}', 'deleteStaticBackground')->name('delete-background');
+                });
+
+                $router->group([
+                    'prefix'     => 'default-clothes',
+                    'as'         => 'default-clothes.',
+                    'controller' => DefaultClothController::class,
+                ], function (Router $router) {
+                    $router->get('/', 'index')->name('index');
+                    $router->post('/update-rank', 'updateRank')->name('update-rank');
+                    $router->post('/save-custom-cloth', 'saveCustomCloth')->name('save-custom-cloth');
+                    $router->delete('/delete-cloth/{id}', 'deleteStaticCloth')->name('delete-cloth');
                 });
             });
 

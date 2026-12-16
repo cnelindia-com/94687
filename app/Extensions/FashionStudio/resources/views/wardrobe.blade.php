@@ -593,7 +593,7 @@ function openDetailModal(product) {
                 <h3 class="text-xl font-semibold mb-2">${escapeHtml(product.name)}</h3>
                 <p class="text-gray-600 mb-2">${escapeHtml(product.category || 'No category')}</p>
                 <p class="text-sm text-gray-500">
-                    ${product.exist_type === 'uploaded' ? 'Uploaded' : 'AI Created'}
+                    ${isDemoProduct(product) ? 'Demo Product' : (product.exist_type === 'uploaded' ? 'Uploaded' : 'AI Created')}
                     • ${new Date(product.created_at).toLocaleDateString()}
                 </p>
             </div>
@@ -613,6 +613,10 @@ function closeDetailModal() {
     const modal = document.getElementById('detail-modal');
     if (modal) modal.classList.remove('is-active');
     document.body.style.overflow = 'auto';
+}
+
+function isDemoProduct(product) {
+    return ['demo', 'static'].includes(product.exist_type);
 }
 
 // Helper function to escape HTML
@@ -690,7 +694,8 @@ function createProductCard(product) {
     const div = document.createElement('div');
     div.className = 'group cursor-pointer';
     div.innerHTML = `
-        <div class="aspect-square overflow-hidden rounded-lg transition hover:-translate-y-1 hover:shadow-lg">
+        <div class="relative aspect-square overflow-hidden rounded-lg transition hover:-translate-y-1 hover:shadow-lg">
+            ${isDemoProduct(product) ? '<span class="absolute left-0 top-0 z-10 rounded-br bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white">Demo Product</span>' : ''}
             <img src="${product.thumbnail || product.image_url}" alt="${escapeHtml(product.name)}" class="w-full h-full object-contain bg-white">
         </div>
     `;

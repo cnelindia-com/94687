@@ -266,6 +266,7 @@ class MenuService
             'finance'                       => 'Pricing Settings',
             'templates'                     => 'Templates Settings',
             'ext_fashion_studio_edit_image' => 'Fashion PlayGround',
+            'ext_fashion_studio_photo_shoot' => 'Create PhotoShoot',
         ];
 
         foreach ($labels as $key => $label) {
@@ -726,7 +727,7 @@ class MenuService
                 'parent_key'       => 'ext_fashion_studio_dropdown',
                 'key'              => 'ext_fashion_studio_photo_shoot',
                 'route'            => 'dashboard.user.fashion-studio.photo_shoots.index',
-                'label'            => 'PhotoShoot',
+                'label'            => 'Create PhotoShoot',
                 'data-name'        => null,
                 'icon'             => 'tabler-camera',
                 'svg'              => null,

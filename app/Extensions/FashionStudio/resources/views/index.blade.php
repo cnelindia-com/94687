@@ -25,12 +25,14 @@
             }
         }"
     >
-        <div class="space-y-12">
-            @include('fashion-studio::components.banner')
+        <div class="fs-dashboard-sections space-y-12">
+            <div class="fs-dashboard-banner">
+                @include('fashion-studio::components.banner')
+            </div>
 
             <div>
                 <x-button
-                    class="w-full gap-9"
+                    class="fs-dashboard-tools-toggle w-full gap-9"
                     variant="link"
                     @click.prevent="toggleSettings()"
                 >
@@ -50,7 +52,7 @@
                 </x-button>
 
                 <div
-                    class="flex flex-col gap-6"
+                    class="fs-dashboard-tools flex flex-col gap-6"
                     x-show="toolsSectionShowing"
                     x-collapse
                 >
@@ -112,6 +114,35 @@
     display: flex;
     align-items: center;
     flex-shrink: 0;
+}
+
+/* Mobile: remove the banner and the Hide/Show AI Tools toggle; the tool cards always stay visible */
+@media (max-width: 767px) {
+    .fs-dashboard-banner,
+    .fs-dashboard-tools-toggle {
+        display: none !important;
+    }
+
+    .fs-dashboard-tools {
+        display: flex !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    .fs-dashboard-tools > * {
+        padding-top: 0 !important;
+    }
+
+    .fs-dashboard-sections > .fs-dashboard-banner + * {
+        margin-top: 0 !important;
+    }
+}
+
+/* Mobile: the switch and avatar live in the top header bar instead */
+@media (max-width: 1023px) {
+    .lqd-titlebar-col-actions {
+        display: none !important;
+    }
 }
 
 /* Responsive adjustments */

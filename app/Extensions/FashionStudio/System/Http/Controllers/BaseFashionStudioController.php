@@ -79,6 +79,20 @@ abstract class BaseFashionStudioController extends Controller
         return (int) max(1, $credits);
     }
 
+    // Total a generation costs, calculated exactly as processGeneration() charges it.
+    protected function getCreditsForGeneration(): int
+    {
+        $plan = Auth::user()?->effectiveRelationPlan();
+
+        $weights = [
+            '1K' => is_numeric($plan?->image_1k_weight ?? null) ? (float) $plan->image_1k_weight : 1,
+            '2K' => is_numeric($plan?->image_2k_weight ?? null) ? (float) $plan->image_2k_weight : 2,
+            '4K' => is_numeric($plan?->image_4k_weight ?? null) ? (float) $plan->image_4k_weight : 4,
+        ];
+
+        return (int) (($weights[$this->getUserSettings()->resolution] ?? 1) * $this->getNumImages());
+    }
+
     protected function deductCreditsForRecord(UserOpenai $record, ?int $credits = null): void
     {
         $user = Auth::user();

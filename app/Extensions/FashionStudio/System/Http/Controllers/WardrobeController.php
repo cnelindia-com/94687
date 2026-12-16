@@ -490,8 +490,11 @@ if (!$exists) {
                 ], 404);
             }
 
-            // Delete the physical image file first, then the database record
-            \deleteFileFromOutputUrl($product->image_url);
+            // Demo clothes share one image file across all users, so only the user's own row is removed.
+            if ($product->exist_type !== 'demo') {
+                // Delete the physical image file first, then the database record
+                \deleteFileFromOutputUrl($product->image_url);
+            }
 
             $product->delete();
 
