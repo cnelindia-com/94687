@@ -22,6 +22,17 @@
 @section('titlebar_subtitle', __('Upload new product images or easily access your previously uploaded ones.'))
 
 @section('content')
+    <style>
+        /* "Demo Product" ribbon: always one line, text scales down with the card (small cards on phones) */
+        .fs-demo-host { container-type: inline-size; }
+        .fs-demo-ribbon {
+            white-space: nowrap;
+            line-height: 1.2;
+            padding: 0.15em 0.45em;
+            font-size: 7px;
+            font-size: clamp(6px, 9cqw, 10px);
+        }
+    </style>
     <div
         class="py-10"
         x-data="{ gridSize: $persist(5).as('wardrobe_grid_size') }"
@@ -694,8 +705,8 @@ function createProductCard(product) {
     const div = document.createElement('div');
     div.className = 'group cursor-pointer';
     div.innerHTML = `
-        <div class="relative aspect-square overflow-hidden rounded-lg transition hover:-translate-y-1 hover:shadow-lg">
-            ${isDemoProduct(product) ? '<span class="absolute left-0 top-0 z-10 rounded-br bg-primary px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white">Demo Product</span>' : ''}
+        <div class="fs-demo-host relative aspect-square overflow-hidden rounded-lg transition hover:-translate-y-1 hover:shadow-lg">
+            ${isDemoProduct(product) ? '<span class="fs-demo-ribbon absolute left-0 top-0 z-10 rounded-br bg-primary font-semibold text-white">Demo Product</span>' : ''}
             <img src="${product.thumbnail || product.image_url}" alt="${escapeHtml(product.name)}" class="w-full h-full object-contain bg-white">
         </div>
     `;

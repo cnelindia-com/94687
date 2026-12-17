@@ -29,6 +29,15 @@
                 display: none;
             }
         }
+        /* "Demo Product" ribbon: always one line, text scales down with the card */
+        .fs-demo-host { container-type: inline-size; }
+        .fs-demo-ribbon {
+            white-space: nowrap;
+            line-height: 1.2;
+            padding: 0.15em 0.45em;
+            font-size: 7px;
+            font-size: clamp(6px, 9cqw, 10px);
+        }
     </style>
     <div
         class="py-10"
@@ -305,7 +314,7 @@
                                 :key="product.id"
                             >
                                 <div
-                                    class="group relative rounded border p-2.5 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-black/5 [&.selected]:ring-4 [&.selected]:ring-primary"
+                                    class="fs-demo-host group relative rounded border p-2.5 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-black/5 [&.selected]:ring-4 [&.selected]:ring-primary"
                                     @click="product.status?.toLowerCase() !== 'processing' && toggleProductSelection(product.id)"
                                     :class="{ 'cursor-pointer': product.status?.toLowerCase() !== 'processing', 'selected': selectedProducts.includes(product.id) }"
                                 >
@@ -317,7 +326,7 @@
                                     </div>
 
                                     <template x-if="['demo', 'static'].includes(product.exist_type)">
-                                        <div class="absolute start-0 top-0 z-10 rounded-br rounded-tl bg-primary px-1.5 py-0.5 text-3xs font-semibold leading-tight text-white">
+                                        <div class="fs-demo-ribbon absolute start-0 top-0 z-10 rounded-br rounded-tl bg-primary font-semibold text-white">
                                             {{ __('Demo Product') }}
                                         </div>
                                     </template>
