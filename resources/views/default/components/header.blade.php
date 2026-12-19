@@ -174,19 +174,26 @@
     }
 }
 
-/* Mobile: keep logo, switch and avatar on one row, with a smaller logo */
+/* Mobile: keep logo, switch and avatar on one row, with a smaller logo (35px = 25px + 40%) */
 @media (max-width: 1023px) {
     .lqd-header-container {
         flex-wrap: nowrap !important;
     }
 
     .lqd-header .mobile-nav-logo img {
-        height: 25px;
+        height: 35px;
         width: auto;
     }
 
     .lqd-header .header-actions-container {
         min-width: 0;
+    }
+}
+
+/* Very small phones (320px wide): a slightly smaller logo so it never touches the switch */
+@media (max-width: 340px) {
+    .lqd-header .mobile-nav-logo img {
+        height: 30px;
     }
 }
 </style>

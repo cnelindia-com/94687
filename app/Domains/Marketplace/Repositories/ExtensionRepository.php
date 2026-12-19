@@ -121,13 +121,25 @@ class ExtensionRepository implements ExtensionRepositoryInterface
         // Fetch and cache full data once
         if ($this->cachedAllResponse === null) {
             $appVersion = $this->appVersion();
-            $response = $this->request('get', 'extension', [
-                'is_theme'    => $isTheme,
-                'is_beta'     => true,
-                'app_version' => $appVersion ?: 6.5,
-            ]);
+            $response = null;
 
-            if ($response->ok()) {
+            // Same protection as subscription(): this list is fetched while admin pages are built (premium-support
+            // modal). If the Liquid Labs API hangs, wait at most 10 s, treat it as an empty list (the branch below
+            // already handles a failed answer) and do not retry for 5 minutes, instead of breaking the page.
+            if (! Cache::has('marketplace_extensions_unreachable')) {
+                try {
+                    $response = $this->request('get', 'extension', [
+                        'is_theme'    => $isTheme,
+                        'is_beta'     => true,
+                        'app_version' => $appVersion ?: 6.5,
+                    ], null, 10);
+                } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                    Cache::put('marketplace_extensions_unreachable', true, now()->addMinutes(5));
+                    \Illuminate\Support\Facades\Log::warning('Marketplace extension list skipped: ' . $e->getMessage());
+                }
+            }
+
+            if ($response?->ok()) {
                 $data = $response->json('data');
                 $this->banners = $response->json('banners') ?: [];
 
@@ -201,11 +213,11 @@ class ExtensionRepository implements ExtensionRepositoryInterface
         return $this->request('post', "extension/{$slug}/install/{$version}");
     }
 
-    public function request(string $method, string $route, array $body = [], $fullUrl = null)
+    public function request(string $method, string $route, array $body = [], $fullUrl = null, ?int $timeout = null)
     {
         $fullUrl = $fullUrl ?? self::API_URL . $route;
 
-        return Http::withHeaders([
+        return Http::timeout($timeout ?? 30)->withHeaders([
             'Accept'         => 'application/json',
             'Content-Type'   => 'application/json',
             'x-domain'       => request()?->getHost(),
@@ -320,19 +332,41 @@ class ExtensionRepository implements ExtensionRepositoryInterface
 
     public function subscription()
     {
-        return $this->request('get', 'subscription');
+        // This runs while admin pages are built (VIP check + premium-support modal) and in the background
+        // widget. When the Liquid Labs API hangs, the call used to wait 30 s and then break the page with a
+        // 500 error. Now it waits at most 10 s, and a failed call returns an empty answer (not VIP, no
+        // payment link) instead of an error. It is not retried for 5 minutes, so pages do not keep waiting.
+        if (! Cache::has('marketplace_subscription_unreachable')) {
+            try {
+                return $this->request('get', 'subscription', [], null, 10);
+            } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                Cache::put('marketplace_subscription_unreachable', true, now()->addMinutes(5));
+                \Illuminate\Support\Facades\Log::warning('Marketplace subscription check skipped: ' . $e->getMessage());
+            }
+        }
+
+        return new \Illuminate\Http\Client\Response(
+            new \GuzzleHttp\Psr7\Response(503, ['Content-Type' => 'application/json'], '{"data":null}')
+        );
     }
 
     public function subscriptionPayment()
     {
-        return Cache::remember('subscription_payment', 60 * 60 * 24, function () {
+        $payment = Cache::get('subscription_payment');
 
-            if ($this->subscription()->json('payment')) {
-                return $this->subscription()->json('payment');
-            }
+        if ($payment !== null) {
+            return $payment;
+        }
 
-            return '';
-        });
+        $response = $this->subscription();
+        $payment = $response->json('payment') ?: '';
+
+        // Only remember a real answer; a failed call must not be cached for 24 hours.
+        if ($response->successful()) {
+            Cache::put('subscription_payment', $payment, 60 * 60 * 24);
+        }
+
+        return $payment;
     }
 
     public function appVersion(): bool|string|int

@@ -355,6 +355,12 @@
                 selectedBackground: null,
                 maxProducts: 3,
 
+                // One-tap selection on touch screens (see onProductTouchEnd)
+                productTap: null,
+                lastProductTapAt: 0,
+                lastProductTapId: null,
+                lastScrollAt: 0,
+
                 // Data arrays
                 products: [],
                 models: [],
@@ -395,6 +401,9 @@
 
                 init() {
                     this.loadWardrobe();
+
+                    // remember when the page last scrolled (used by onProductTouchStart)
+                    window.addEventListener('scroll', () => { this.lastScrollAt = Date.now(); }, { passive: true, capture: true });
                 },
 
                 // Computed properties
@@ -615,6 +624,60 @@
 
                     this.updateProductPreview();
                     this.scrollToSetup();
+                },
+
+                // One tap selects a cloth on touch screens. The cloth is selected by the tap itself (finger lifted),
+                // so it never depends on the browser sending a click after a first "hover" tap (iPhones can skip it).
+                // The click that would follow is cancelled, so the cloth is not toggled twice and the page scroll that
+                // follows a selection cannot turn it into a click on another button. Swipes and long presses are ignored.
+                onProductTouchStart(event) {
+                    const touch = event.touches.length === 1 ? event.touches[0] : null;
+
+                    // a touch that lands while the page is still scrolling only stops the scroll: leave it to the normal click
+                    const stillScrolling = Date.now() - this.lastScrollAt < 150;
+
+                    this.productTap = touch && ! stillScrolling ? { x: touch.clientX, y: touch.clientY, time: Date.now() } : null;
+                },
+
+                onProductTouchEnd(event, product) {
+                    const tap = this.productTap;
+                    this.productTap = null;
+
+                    if (! tap || event.touches.length > 0) {
+                        return;
+                    }
+
+                    const touch = event.changedTouches[0];
+
+                    if (! touch || Math.abs(touch.clientX - tap.x) > 10 || Math.abs(touch.clientY - tap.y) > 10 || Date.now() - tap.time > 600) {
+                        return;
+                    }
+
+                    // the card's own menu button is not a "select" tap
+                    if (event.target.closest && event.target.closest('.fs-pick-options')) {
+                        return;
+                    }
+
+                    if (product.status?.toLowerCase() === 'processing') {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    this.lastProductTapAt = Date.now();
+                    this.lastProductTapId = product.id;
+                    this.toggleProductSelection(product.id);
+                },
+
+                // Mouse and keyboard clicks (and any click not already handled by a tap)
+                onProductClick(product) {
+                    // the click that follows a tap on this same cloth was already handled by the tap
+                    if (this.lastProductTapId === product.id && Date.now() - this.lastProductTapAt < 800) {
+                        return;
+                    }
+
+                    if (product.status?.toLowerCase() !== 'processing') {
+                        this.toggleProductSelection(product.id);
+                    }
                 },
 
                 updateProductPreview() {

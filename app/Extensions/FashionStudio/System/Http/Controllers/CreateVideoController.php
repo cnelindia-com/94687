@@ -32,8 +32,17 @@ class CreateVideoController extends BaseFashionStudioController
     public function createVideo(?string $image_id = null): View
     {
         return view('fashion-studio::create-video', [
-            'image_id' => $image_id,
+            'image_id'        => $image_id,
+            'generateCredits' => $this->getCreditsForVideo(),
         ]);
+    }
+
+    // Credits one video costs, exactly as processVideoGeneration() charges it (the plan's video weight, default 1).
+    protected function getCreditsForVideo(): ?int
+    {
+        $plan = $this->resolveActivePlan(Auth::user());
+
+        return $plan ? (int) ($plan->create_video_weight ?? 1) : null;
     }
 
     public function generateVideo(Request $request): JsonResponse

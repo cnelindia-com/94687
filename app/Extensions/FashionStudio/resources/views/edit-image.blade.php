@@ -152,6 +152,7 @@
                         ::disabled="generating || !imageFile || !editPrompt.trim()"
                     >
                         {{ __('Generate') }}
+                        @include('fashion-studio::components.credit-pill', ['credits' => $generateCredits ?? null])
                     </x-button>
                 </form>
             </div>

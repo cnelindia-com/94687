@@ -14,7 +14,9 @@ class EditImageController extends BaseFashionStudioController
 
     public function index(): View
     {
-        return view('fashion-studio::edit-image');
+        $generateCredits = $this->getCreditsForGeneration();
+
+        return view('fashion-studio::edit-image', compact('generateCredits'));
     }
 
     public function generate(Request $request): JsonResponse

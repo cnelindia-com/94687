@@ -29,6 +29,29 @@
                 display: none;
             }
         }
+        /* Touch screens: no hover effects on the cloth cards, so ONE tap selects a cloth.
+           (iPhones use the first tap for "hover" when hover changes the card, and only the 2nd tap clicks.)
+           Only the lift/shadow, the name tag and the delete menu depend on hover, so they are switched off here;
+           the selected ring is untouched. Desktop keeps all hover effects. */
+        @media (hover: none) {
+            .fs-pick-card:hover {
+                transform: none !important;
+            }
+            .fs-pick-card:not(.selected):hover {
+                box-shadow: none !important;
+            }
+            .fs-pick-card.selected:hover {
+                --tw-shadow: 0 0 #0000 !important;
+                --tw-shadow-colored: 0 0 #0000 !important;
+            }
+            .fs-pick-card:hover .fs-pick-name {
+                opacity: 0 !important;
+                --tw-translate-y: 0.25rem !important;
+            }
+            .fs-pick-card .fs-pick-options {
+                display: none !important;
+            }
+        }
         /* "Demo Product" ribbon: always one line, text scales down with the card */
         .fs-demo-host { container-type: inline-size; }
         .fs-demo-ribbon {
@@ -207,11 +230,7 @@
                             size="xl"
                         >
                             {{ __('Generate') }}
-                            <span class="mx-2 h-6 w-px bg-current opacity-30"></span>
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3.5 py-1.5 text-sm font-medium">
-                                <x-tabler-bolt class="size-4 fill-current" />
-                                {{ $generateCredits }} {{ $generateCredits === 1 ? __('Credit') : __('Credits') }}
-                            </span>
+                            @include('fashion-studio::components.credit-pill', ['credits' => $generateCredits])
                         </x-button>
                     </form>
                 </x-card>
@@ -314,8 +333,10 @@
                                 :key="product.id"
                             >
                                 <div
-                                    class="fs-demo-host group relative rounded border p-2.5 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-black/5 [&.selected]:ring-4 [&.selected]:ring-primary"
-                                    @click="product.status?.toLowerCase() !== 'processing' && toggleProductSelection(product.id)"
+                                    class="fs-pick-card fs-demo-host group relative rounded border p-2.5 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-black/5 [&.selected]:ring-4 [&.selected]:ring-primary"
+                                    @touchstart.passive="onProductTouchStart($event)"
+                                    @touchend="onProductTouchEnd($event, product)"
+                                    @click="onProductClick(product)"
                                     :class="{ 'cursor-pointer': product.status?.toLowerCase() !== 'processing', 'selected': selectedProducts.includes(product.id) }"
                                 >
                                     <div
@@ -338,14 +359,14 @@
                                         x-on:error="$el.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27200%27 height=%27200%27%3E%3Crect width=%27200%27 height=%27200%27 fill=%27%23f3f4f6%27/%3E%3Ctext x=%27100%27 y=%2790%27 font-family=%27sans-serif%27 font-size=%2713%27 text-anchor=%27middle%27 fill=%27%236b7280%27%3EHEIC%3C/text%3E%3Ctext x=%27100%27 y=%27115%27 font-family=%27sans-serif%27 font-size=%2710%27 text-anchor=%27middle%27 fill=%27%239ca3af%27%3EProcessed by server%3C/text%3E%3C/svg%3E'"
                                     >
                                     <p
-                                        class="absolute bottom-1 end-1 start-1 m-0 translate-y-1 truncate rounded border bg-background px-1.5 py-0.5 text-3xs font-medium opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100"
+                                        class="fs-pick-name absolute bottom-1 end-1 start-1 m-0 translate-y-1 truncate rounded border bg-background px-1.5 py-0.5 text-3xs font-medium opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100"
                                         x-text="product.name"
                                         :title="product.name"
                                     ></p>
 
                                     <template x-if="product.exist_type !== 'static'">
                                         <div
-                                            class="absolute end-2 top-2 z-20 opacity-0 transition group-hover:opacity-100"
+                                            class="fs-pick-options absolute end-2 top-2 z-20 opacity-0 transition group-hover:opacity-100"
                                             @click.stop
                                         >
                                             <x-dropdown.dropdown

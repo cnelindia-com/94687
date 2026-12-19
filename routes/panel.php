@@ -938,7 +938,7 @@ Route::middleware('auth')
 
         Route::get('check-vip-status', [VipStatusController::class, 'checkVipStatus'])->name('checkVipStatus');
 
-        Route::view('vip-intercom-partial', 'panel.layout.includes.vip-intercom')->name('vip-intercom-partial');
+        Route::get('vip-intercom-partial', [VipStatusController::class, 'intercomPartial'])->name('vip-intercom-partial');
     });
 
 if (file_exists(base_path('routes/custom_routes_panel.php'))) {

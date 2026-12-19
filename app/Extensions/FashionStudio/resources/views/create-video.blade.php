@@ -133,6 +133,7 @@
                         ::disabled="generating || !imageFile"
                     >
                         {{ __('Generate Video') }}
+                        @include('fashion-studio::components.credit-pill', ['credits' => $generateCredits ?? null])
                     </x-button>
                 </form>
             </div>

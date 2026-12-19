@@ -12,7 +12,9 @@ class VirtualTryOnController extends BaseFashionStudioController
 
     public function index(): View
     {
-        return view('fashion-studio::virtual-try-on');
+        $generateCredits = $this->getCreditsForGeneration();
+
+        return view('fashion-studio::virtual-try-on', compact('generateCredits'));
     }
 
     public function generate(Request $request): JsonResponse
